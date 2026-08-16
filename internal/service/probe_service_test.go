@@ -39,13 +39,83 @@ func TestAssignProbe_CalibrationExpired(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 分配应失败
+	// 分配应失败：校准已过期（即便只过期一小时），不应给予宽限期
 	_, err = svc.AssignProbe("t1")
 	if err == nil {
 		t.Fatal("期望分配失败，但成功")
 	}
 	if err != ErrProbeNotAvailable {
 		t.Fatalf("期望 ErrProbeNotAvailable，得到 %v", err)
+	}
+}
+
+// TestAssignProbe_CalibrationJustExpiredByOneHour 复现过期宽限问题：
+// 校准刚过期一小时（远小于一天），必须被拒绝，不能被分配。
+func TestAssignProbe_CalibrationJustExpiredByOneHour(t *testing.T) {
+	now := time.Date(2024, 1, 1, 12, 0, 0, 0, time.UTC)
+	svc, _ := setupService(now)
+
+	_, _ = svc.RegisterProbe("p1", "M1")
+	// 有效期截止到 1 小时前
+	_, _ = svc.RecordCalibration("c1", "p1", true, now.Add(-time.Hour))
+	_, _ = svc.RegisterTask("t1", "M1")
+
+	task, err := svc.AssignProbe("t1")
+	if err == nil {
+		t.Fatalf("校准已过期1小时，分配应被拒绝，但成功分配到探头 %s", task.AssignedProbeID)
+	}
+	if err != ErrProbeNotAvailable {
+		t.Fatalf("期望 ErrProbeNotAvailable，得到 %v", err)
+	}
+}
+
+// TestAssignProbe_CalibrationExpiredByLessThanOneDay 确保过期不足一天的也会被拒绝，
+// 而不是只有"过期超过一天"才拒绝。
+func TestAssignProbe_CalibrationExpiredByLessThanOneDay(t *testing.T) {
+	now := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	svc, _ := setupService(now)
+
+	_, _ = svc.RegisterProbe("p1", "M1")
+	// 有效期截止到 2 小时前（小于一天）
+	_, _ = svc.RecordCalibration("c1", "p1", true, now.Add(-2*time.Hour))
+	_, _ = svc.RegisterTask("t1", "M1")
+
+	if _, err := svc.AssignProbe("t1"); err != ErrProbeNotAvailable {
+		t.Fatalf("校准过期不足一天应被拒绝，期望 ErrProbeNotAvailable，得到 %v", err)
+	}
+}
+
+// TestAssignProbe_ValidCalibration 确认未过期且合格的校准可被正常分配。
+func TestAssignProbe_ValidCalibration(t *testing.T) {
+	now := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	svc, _ := setupService(now)
+
+	_, _ = svc.RegisterProbe("p1", "M1")
+	// 合格且有效期在未来
+	_, _ = svc.RecordCalibration("c1", "p1", true, now.Add(24*time.Hour))
+	_, _ = svc.RegisterTask("t1", "M1")
+
+	task, err := svc.AssignProbe("t1")
+	if err != nil {
+		t.Fatalf("未过期且合格的探头应可分配，得到错误 %v", err)
+	}
+	if task.AssignedProbeID != "p1" {
+		t.Fatalf("期望分配 p1，得到 %s", task.AssignedProbeID)
+	}
+}
+
+// TestAssignProbe_UnqualifiedCalibration 确认不合格的校准即便未过期也被拒绝。
+func TestAssignProbe_UnqualifiedCalibration(t *testing.T) {
+	now := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	svc, _ := setupService(now)
+
+	_, _ = svc.RegisterProbe("p1", "M1")
+	// 校准不合格，但有效期在未来
+	_, _ = svc.RecordCalibration("c1", "p1", false, now.Add(24*time.Hour))
+	_, _ = svc.RegisterTask("t1", "M1")
+
+	if _, err := svc.AssignProbe("t1"); err == nil {
+		t.Fatal("不合格校准的探头应被拒绝，但分配成功")
 	}
 }
 
