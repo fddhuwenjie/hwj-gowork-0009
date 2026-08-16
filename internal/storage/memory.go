@@ -9,9 +9,9 @@ import (
 )
 
 var (
-	ErrProbeNotFound       = errors.New("探头不存在")
+	ErrProbeNotFound      = errors.New("探头不存在")
 	ErrCalibrationNotFound = errors.New("校准记录不存在")
-	ErrTaskNotFound        = errors.New("任务不存在")
+	ErrTaskNotFound       = errors.New("任务不存在")
 )
 
 // MemoryStore 基于内存的存储实现，并发安全
@@ -170,6 +170,7 @@ func (s *MemoryStore) ReleaseProbeFromTask(probeID, taskID string) error {
 	}
 	p.AssignedTaskID = ""
 	t.AssignedProbeID = ""
+	t.Status = model.TaskStatusCompleted
 	return nil
 }
 
