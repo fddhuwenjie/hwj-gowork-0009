@@ -141,3 +141,14 @@ func TestListAvailableProbesByModel_Filter(t *testing.T) {
 		t.Fatalf("期望 p2，得到 %s", available[0].ID)
 	}
 }
+
+func TestAssignProbeRejectsDifferentModel(t *testing.T) {
+	now := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	svc, _ := setupService(now)
+	_, _ = svc.RegisterProbe("p-m2", "M2")
+	_, _ = svc.RecordCalibration("c1", "p-m2", true, now.Add(time.Hour))
+	_, _ = svc.RegisterTask("t-m1", "M1")
+	if _, err := svc.AssignProbe("t-m1"); err != ErrProbeNotAvailable {
+		t.Fatalf("型号不匹配时应返回 ErrProbeNotAvailable, 实际 %v", err)
+	}
+}
