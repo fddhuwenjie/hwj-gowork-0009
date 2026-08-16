@@ -49,6 +49,20 @@ func TestAssignProbe_CalibrationExpired(t *testing.T) {
 	}
 }
 
+func TestAssignProbeUsesLatestCalibrationResult(t *testing.T) {
+	now := time.Date(2024, 1, 2, 0, 0, 0, 0, time.UTC)
+	svc, _ := setupService(now)
+	_, _ = svc.RegisterProbe("p1", "M1")
+	_, _ = svc.RegisterTask("t1", "M1")
+	_, _ = svc.RecordCalibration("old-pass", "p1", true, now.Add(24*time.Hour))
+
+	svc.clock = mockClock{now: now.Add(time.Hour)}
+	_, _ = svc.RecordCalibration("new-fail", "p1", false, now.Add(48*time.Hour))
+	if _, err := svc.AssignProbe("t1"); err != ErrProbeNotAvailable {
+		t.Fatalf("最近校准不合格时应拒绝分配, 实际 %v", err)
+	}
+}
+
 func TestAssignProbe_OccupiedConflict(t *testing.T) {
 	now := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
 	svc, _ := setupService(now)
