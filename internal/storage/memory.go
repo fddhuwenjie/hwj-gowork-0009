@@ -88,10 +88,15 @@ func (s *MemoryStore) GetLatestCalibrationForProbe(probeID string) (*model.Calib
 	defer s.mu.RUnlock()
 	var latest *model.Calibration
 	for _, c := range s.calibrations {
-		if c.ProbeID == probeID {
-			if latest == nil || c.PerformedAt.Before(latest.PerformedAt) {
-				latest = c
-			}
+		if c.ProbeID != probeID {
+			continue
+		}
+		// 选择“最新”的校准：PerformedAt 越晚越新；时间相同时按 ID 字典序保证
+		// map 遍历顺序随机下的结果确定性。注意比较方向是 After（更晚），
+		// 旧实现误用 Before 会取到最早记录而非最新记录。
+		if latest == nil || c.PerformedAt.After(latest.PerformedAt) ||
+			(c.PerformedAt.Equal(latest.PerformedAt) && c.ID > latest.ID) {
+			latest = c
 		}
 	}
 	if latest == nil {

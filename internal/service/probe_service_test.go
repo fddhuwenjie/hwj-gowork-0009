@@ -63,6 +63,51 @@ func TestAssignProbeUsesLatestCalibrationResult(t *testing.T) {
 	}
 }
 
+// TestAssignProbe_LatestPassOverridesEarlierFail 镜像场景：先不合格、后合格且时间更晚，
+// 最近校准合格时应允许分配（证明“取最新”而非“取最早/取不合格”）。
+func TestAssignProbe_LatestPassOverridesEarlierFail(t *testing.T) {
+	now := time.Date(2024, 1, 2, 0, 0, 0, 0, time.UTC)
+	svc, _ := setupService(now)
+	_, _ = svc.RegisterProbe("p1", "M1")
+	_, _ = svc.RegisterTask("t1", "M1")
+	// 先登记不合格（较早）
+	_, _ = svc.RecordCalibration("old-fail", "p1", false, now.Add(24*time.Hour))
+	// 再登记合格（较晚）
+	svc.clock = mockClock{now: now.Add(time.Hour)}
+	_, _ = svc.RecordCalibration("new-pass", "p1", true, now.Add(48*time.Hour))
+
+	task, err := svc.AssignProbe("t1")
+	if err != nil {
+		t.Fatalf("最近校准合格时应允许分配, 实际 %v", err)
+	}
+	if task.AssignedProbeID != "p1" {
+		t.Fatalf("期望分配 p1, 得到 %s", task.AssignedProbeID)
+	}
+}
+
+// TestAssignProbe_ValidUntilBoundaryIsExpired 校验有效期边界判断一致性：
+// 当 now == ValidUntil 时，校准视为已过期，AssignProbe 与 ListAvailableProbesByModel
+// 行为应一致（均不可用）。
+func TestAssignProbe_ValidUntilBoundaryIsExpired(t *testing.T) {
+	now := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	svc, _ := setupService(now)
+	_, _ = svc.RegisterProbe("p1", "M1")
+	// ValidUntil 恰好等于 now
+	_, _ = svc.RecordCalibration("c1", "p1", true, now)
+	_, _ = svc.RegisterTask("t1", "M1")
+
+	if _, err := svc.AssignProbe("t1"); err != ErrProbeNotAvailable {
+		t.Fatalf("now==ValidUntil 应视为已过期并拒绝分配, 实际 %v", err)
+	}
+	available, err := svc.ListAvailableProbesByModel("M1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(available) != 0 {
+		t.Fatalf("now==ValidUntil 时 ListAvailableProbesByModel 应返回空, 得到 %d 个", len(available))
+	}
+}
+
 func TestAssignProbe_OccupiedConflict(t *testing.T) {
 	now := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
 	svc, _ := setupService(now)

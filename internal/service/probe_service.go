@@ -101,7 +101,9 @@ func (s *ProbeService) AssignProbe(taskID string) (*model.Task, error) {
 		if err != nil {
 			continue // 没有校准记录，不可用
 		}
-		if !cal.Qualified || now.After(cal.ValidUntil) {
+		// 有效期判定需与 ListAvailableProbesByModel 保持一致：校准在 ValidUntil
+		// 时刻即视为过期（now.Before(ValidUntil) 才算有效），避免边界处两处判断不一致。
+		if !cal.Qualified || !now.Before(cal.ValidUntil) {
 			continue // 校准不合格或已过期
 		}
 		// 找到可用探头，执行分配
