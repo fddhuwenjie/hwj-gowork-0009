@@ -9,9 +9,9 @@ import (
 )
 
 var (
-	ErrProbeNotFound       = errors.New("探头不存在")
+	ErrProbeNotFound      = errors.New("探头不存在")
 	ErrCalibrationNotFound = errors.New("校准记录不存在")
-	ErrTaskNotFound        = errors.New("任务不存在")
+	ErrTaskNotFound       = errors.New("任务不存在")
 )
 
 // MemoryStore 基于内存的存储实现，并发安全
@@ -89,7 +89,7 @@ func (s *MemoryStore) GetLatestCalibrationForProbe(probeID string) (*model.Calib
 	var latest *model.Calibration
 	for _, c := range s.calibrations {
 		if c.ProbeID == probeID {
-			if latest == nil || c.PerformedAt.Before(latest.PerformedAt) {
+			if latest == nil || c.PerformedAt.After(latest.PerformedAt) {
 				latest = c
 			}
 		}
