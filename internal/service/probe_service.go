@@ -19,11 +19,11 @@ type RealClock struct{}
 func (RealClock) Now() time.Time { return time.Now() }
 
 var (
-	ErrProbeNotAvailable      = errors.New("探头不可用或不存在")
-	ErrTaskAlreadyAssigned    = errors.New("任务已分配探头")
-	ErrTaskNotAssigned        = errors.New("任务未分配探头")
-	ErrTaskAlreadyCompleted   = errors.New("任务已完成")
-	ErrCalibrationExpired     = errors.New("校准已过期或不合格")
+	ErrProbeNotAvailable    = errors.New("探头不可用或不存在")
+	ErrTaskAlreadyAssigned  = errors.New("任务已分配探头")
+	ErrTaskNotAssigned      = errors.New("任务未分配探头")
+	ErrTaskAlreadyCompleted = errors.New("任务已完成")
+	ErrCalibrationExpired   = errors.New("校准已过期或不合格")
 )
 
 // ProbeService 业务服务
@@ -145,7 +145,7 @@ func (s *ProbeService) ListAvailableProbesByModel(modelName string) ([]*model.Pr
 		if err != nil {
 			continue
 		}
-		if cal.Qualified && now.Before(cal.ValidUntil) {
+		if now.Before(cal.ValidUntil) {
 			available = append(available, p)
 		}
 	}

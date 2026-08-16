@@ -141,3 +141,17 @@ func TestListAvailableProbesByModel_Filter(t *testing.T) {
 		t.Fatalf("期望 p2，得到 %s", available[0].ID)
 	}
 }
+
+func TestListAvailableExcludesUnqualifiedCalibration(t *testing.T) {
+	now := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	svc, _ := setupService(now)
+	_, _ = svc.RegisterProbe("p1", "M1")
+	_, _ = svc.RecordCalibration("c1", "p1", false, now.Add(time.Hour))
+	available, err := svc.ListAvailableProbesByModel("M1")
+	if err != nil {
+		t.Fatalf("查询失败: %v", err)
+	}
+	if len(available) != 0 {
+		t.Fatalf("校准不合格探头不应可用: %+v", available)
+	}
+}
