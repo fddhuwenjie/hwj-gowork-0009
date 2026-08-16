@@ -94,6 +94,9 @@ func (s *ProbeService) AssignProbe(taskID string) (*model.Task, error) {
 	probes := s.store.ListProbes()
 	now := s.clock.Now()
 	for _, p := range probes {
+		if p.Model != task.ProbeModel {
+			continue // 型号不匹配，不可用于该任务
+		}
 		if p.AssignedTaskID != "" {
 			continue
 		}
